@@ -1,0 +1,352 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { 
+  Search, 
+  Trash2, 
+  Tv, 
+  BarChart3, 
+  PlayCircle, 
+  Film, 
+  TrendingUp,
+  Filter,
+  Info
+} from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+
+const CineGraphStreaming = () => {
+  // --- EXTENDED DATASET WITH STREAMING METADATA ---
+  const initialMovieDb = [
+    { id: 1, title: "The Godfather", year: 1972, genre: "Crime", rating: 9.2, platforms: ["Netflix", "JioCinema"], desc: "The aging patriarch of an organized crime dynasty transfers control to his son." },
+    { id: 2, title: "The Shawshank Redemption", year: 1994, genre: "Drama", rating: 9.3, platforms: ["Hotstar"], desc: "Two imprisoned men bond over a number of years, finding solace and redemption." },
+    { id: 3, title: "The Dark Knight", year: 2008, genre: "Action", rating: 9.0, platforms: ["Netflix", "Hotstar"], desc: "Batman faces the Joker, a criminal mastermind who wants to plunge Gotham into anarchy." },
+    { id: 31, title: "Oppenheimer", year: 2023, genre: "Drama", rating: 8.4, platforms: ["JioCinema"], desc: "The story of J. Robert Oppenheimer and his role in the development of the atomic bomb." },
+    { id: 32, title: "Spider-Verse", year: 2023, genre: "Animation", rating: 8.6, platforms: ["Netflix"], desc: "Miles Morales catapults across the Multiverse to encounter a team of Spider-People." },
+    { id: 61, title: "Animal", year: 2023, genre: "Action", rating: 6.6, platforms: ["Netflix"], desc: "A son's intense love for his father leads to a violent path of vengeance." },
+    { id: 62, title: "Brahmastra", year: 2022, genre: "Fantasy", rating: 5.6, platforms: ["Hotstar"], desc: "A young man discovers he has a mysterious connection to fire and a secret society." },
+    { id: 63, title: "Kalki 2898 AD", year: 2024, genre: "Sci-Fi", rating: 7.7, platforms: ["Netflix"], desc: "A modern-day avatar of Vishnu descends to Earth to protect the world from evil." },
+    { id: 64, title: "Premalu", year: 2024, genre: "Romance", rating: 7.9, platforms: ["Hotstar", "Aha"], desc: "A lighthearted romantic comedy set in Hyderabad following Sachin's quest for love." },
+    { id: 65, title: "Manjummel Boys", year: 2024, genre: "Thriller", rating: 8.4, platforms: ["Hotstar"], desc: "A group of friends face a life-or-death situation in the Guna Caves." },
+    { id: 66, title: "Dune: Part Two", year: 2024, genre: "Sci-Fi", rating: 8.6, platforms: ["JioCinema"], desc: "Paul Atreides unites with the Fremen to seek revenge against the conspirators who destroyed his family." },
+    { id: 67, title: "RRR", year: 2022, genre: "Action", rating: 7.8, platforms: ["Netflix", "Hotstar"], desc: "A fearless revolutionary and an officer in the British force join forces to fight for freedom." },
+    { id: 68, title: "Bhool Bhulaiyaa 2", year: 2022, genre: "Comedy", rating: 5.7, platforms: ["Netflix"], desc: "Two strangers find themselves in a haunted mansion where a spirit returns after 18 years." },
+    { id: 69, title: "Leo", year: 2023, genre: "Action", rating: 7.2, platforms: ["Netflix"], desc: "A mild-mannered cafe owner becomes a local hero, but his past soon catches up with him." }
+  ];
+
+  const platforms = ["Netflix", "Hotstar", "JioCinema", "Aha"];
+
+  // --- STATE ---
+  const [userHistory, setUserHistory] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activePlatform, setActivePlatform] = useState("All");
+  const [activeGenre, setActiveGenre] = useState("All");
+  const [activeDecade, setActiveDecade] = useState("All");
+
+  // --- DERIVED DATA ---
+  const genreData = useMemo(() => {
+    const genres = [...new Set(initialMovieDb.map(m => m.genre))];
+    return genres.map(g => ({
+      name: g,
+      count: userHistory.filter(h => h.genre === g).length
+    })).sort((a, b) => b.count - a.count);
+  }, [userHistory]);
+
+  const recommendations = useMemo(() => {
+    let filtered = initialMovieDb.filter(m => !userHistory.find(h => h.id === m.id));
+    
+    if (activePlatform !== "All") {
+      filtered = filtered.filter(m => m.platforms.includes(activePlatform));
+    }
+    if (activeGenre !== "All") {
+      filtered = filtered.filter(m => m.genre === activeGenre);
+    }
+    if (activeDecade !== "All") {
+      filtered = filtered.filter(m => {
+        const d = Math.floor(m.year / 10) * 10;
+        return activeDecade === "Old" ? d < 1980 : d.toString() === activeDecade;
+      });
+    }
+
+    // Scoring Logic
+    return filtered.map(m => {
+      let matchScore = 0;
+      if (userHistory.length > 0) {
+        const sameGenreCount = userHistory.filter(h => h.genre === m.genre).length;
+        matchScore = Math.round((sameGenreCount / userHistory.length) * 100);
+      }
+      return { ...m, matchScore };
+    }).sort((a, b) => b.matchScore - a.matchScore || b.rating - a.rating);
+  }, [userHistory, activePlatform, activeGenre, activeDecade]);
+
+  // --- ACTIONS ---
+  const addToHistory = (movie) => {
+    setUserHistory([...userHistory, movie]);
+    setSearchQuery("");
+  };
+
+  const removeFromHistory = (id) => {
+    setUserHistory(userHistory.filter(m => m.id !== id));
+  };
+
+  // --- UI COMPONENTS ---
+  const PlatformBadge = ({ platform }) => {
+    const colors = {
+      Netflix: "bg-red-100 text-red-700 border-red-200",
+      Hotstar: "bg-blue-100 text-blue-700 border-blue-200",
+      JioCinema: "bg-pink-100 text-pink-700 border-pink-200",
+      Aha: "bg-orange-100 text-orange-700 border-orange-200"
+    };
+    return (
+      <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold ${colors[platform] || "bg-gray-100"}`}>
+        {platform}
+      </span>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FDFBF7] text-slate-900 pb-20">
+      {/* Navigation */}
+      <nav className="bg-white border-b border-stone-200 sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="bg-amber-600 p-1.5 rounded-lg">
+              <Film className="text-white w-5 h-5" />
+            </div>
+            <h1 className="text-xl font-bold font-serif tracking-tight">CineGraph <span className="text-amber-600">LIVE</span></h1>
+          </div>
+          <button 
+            onClick={() => setUserHistory([])}
+            className="text-xs font-semibold text-slate-400 hover:text-amber-600 transition-colors uppercase tracking-widest"
+          >
+            Reset Profile
+          </button>
+        </div>
+      </nav>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-12">
+        {/* Header Section */}
+        <section className="text-center max-w-2xl mx-auto space-y-4">
+          <h2 className="text-4xl font-bold font-serif">Aggregated Discovery</h2>
+          <p className="text-slate-500 leading-relaxed">
+            Personalized recommendations synced with live library data from <strong>Netflix, Hotstar, JioCinema, and Aha.</strong> Build your profile to see platform-specific availability.
+          </p>
+        </section>
+
+        {/* Dashboard Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          
+          {/* Left: Input & History */}
+          <div className="lg:col-span-5 space-y-6">
+            <div className="bg-white rounded-2xl shadow-sm border border-stone-200 p-6 space-y-6">
+              <div className="flex items-center gap-2 text-amber-600 mb-2">
+                <Search size={20} />
+                <h3 className="font-bold">1. Build Your Profile</h3>
+              </div>
+              
+              <div className="relative">
+                <input 
+                  type="text"
+                  placeholder="Search 100+ titles (e.g. Kalki, Dune)..."
+                  className="w-full pl-4 pr-10 py-3 rounded-xl border border-stone-200 focus:ring-2 focus:ring-amber-500 outline-none shadow-inner"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                {searchQuery && (
+                  <div className="absolute top-full left-0 w-full mt-2 bg-white border border-stone-200 rounded-xl shadow-xl z-30 max-h-60 overflow-y-auto">
+                    {initialMovieDb
+                      .filter(m => m.title.toLowerCase().includes(searchQuery.toLowerCase()) && !userHistory.find(h => h.id === m.id))
+                      .map(m => (
+                        <div 
+                          key={m.id}
+                          onClick={() => addToHistory(m)}
+                          className="p-3 hover:bg-amber-50 cursor-pointer flex justify-between items-center border-b border-stone-50"
+                        >
+                          <div>
+                            <div className="font-semibold text-sm">{m.title}</div>
+                            <div className="text-[10px] text-slate-400 uppercase">{m.genre} • {m.year}</div>
+                          </div>
+                          <div className="flex gap-1">
+                            {m.platforms.map(p => <div key={p} className="w-1.5 h-1.5 rounded-full bg-slate-200" />)}
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex justify-between items-end">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Watching History</span>
+                  <span className="text-xs font-bold text-amber-600">{userHistory.length} Titles</span>
+                </div>
+                <div className="min-h-[120px] max-h-[240px] overflow-y-auto space-y-2 pr-2 custom-scroll">
+                  {userHistory.length === 0 ? (
+                    <div className="h-full border-2 border-dashed border-stone-100 rounded-xl flex items-center justify-center text-slate-300 text-sm">
+                      Search and add movies you've seen
+                    </div>
+                  ) : (
+                    userHistory.map(m => (
+                      <div key={m.id} className="flex items-center justify-between p-3 bg-stone-50 rounded-xl border border-stone-100">
+                        <div className="flex flex-col">
+                          <span className="font-semibold text-xs">{m.title}</span>
+                          <span className="text-[9px] text-amber-600 font-bold uppercase">{m.genre}</span>
+                        </div>
+                        <button onClick={() => removeFromHistory(m.id)} className="text-stone-300 hover:text-red-500">
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    )).reverse()
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Analytics */}
+          <div className="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-stone-200 p-6 flex flex-col">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-2 text-amber-600">
+                <BarChart3 size={20} />
+                <h3 className="font-bold">2. Taste DNA Analysis</h3>
+              </div>
+              <div className="flex items-center gap-1 text-slate-400 text-xs">
+                <TrendingUp size={14} />
+                <span>Live Update</span>
+              </div>
+            </div>
+            
+            <div className="flex-grow min-h-[300px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={genreData} layout="vertical" margin={{ left: 10, right: 30 }}>
+                  <XAxis type="number" hide />
+                  <YAxis 
+                    dataKey="name" 
+                    type="category" 
+                    axisLine={false} 
+                    tickLine={false} 
+                    width={80}
+                    tick={{ fontSize: 11, fontWeight: 600, fill: '#64748b' }}
+                  />
+                  <Tooltip 
+                    cursor={{ fill: '#fef3c7' }}
+                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
+                  />
+                  <Bar dataKey="count" radius={[0, 4, 4, 0]} barSize={20}>
+                    {genreData.map((entry, index) => (
+                      <Cell key={index} fill={entry.count > 0 ? '#D97706' : '#F1F5F9'} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            
+            <div className="mt-4 p-4 bg-stone-50 rounded-xl border border-stone-100 flex gap-4 items-center">
+              <div className="bg-white p-2 rounded-lg shadow-sm">
+                <Info className="text-amber-600" size={16} />
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed italic">
+                {userHistory.length > 0 
+                  ? `Your taste leans heavily towards ${genreData[0].name}. We are prioritizing ${genreData[0].name} content available on your selected platforms.`
+                  : "Add at least 3 movies to activate deep taste analytics."}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Filters Section */}
+        <section className="space-y-8">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-stone-200 pb-6">
+            <div className="flex items-center gap-3">
+              <div className="bg-slate-900 p-2 rounded-lg">
+                <Filter className="text-white w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold font-serif">3. Available to Stream</h2>
+                <p className="text-xs text-slate-400 font-medium uppercase tracking-tighter">Live from Netflix • Hotstar • JioCinema • Aha</p>
+              </div>
+            </div>
+            
+            <div className="flex flex-wrap gap-2">
+              <select 
+                className="bg-white border border-stone-200 rounded-lg px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-amber-500"
+                onChange={(e) => setActivePlatform(e.target.value)}
+              >
+                <option value="All">All Platforms</option>
+                {platforms.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+              <select 
+                className="bg-white border border-stone-200 rounded-lg px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-amber-500"
+                onChange={(e) => setActiveGenre(e.target.value)}
+              >
+                <option value="All">All Genres</option>
+                {[...new Set(initialMovieDb.map(m => m.genre))].map(g => <option key={g} value={g}>{g}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {/* Recommendations Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {recommendations.length > 0 ? recommendations.map(m => (
+              <div key={m.id} className="group bg-white rounded-2xl border border-stone-200 overflow-hidden hover:shadow-xl hover:shadow-amber-900/5 transition-all duration-300 flex flex-col">
+                <div className="p-6 flex-grow space-y-4">
+                  <div className="flex justify-between items-start">
+                    <div className="bg-stone-100 w-10 h-10 rounded-lg flex items-center justify-center text-slate-400 group-hover:bg-amber-100 group-hover:text-amber-600 transition-colors">
+                      <PlayCircle size={24} />
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xs font-bold text-amber-600">{m.matchScore}% MATCH</div>
+                      <div className="text-[10px] font-bold text-slate-300">{m.rating} IMDb</div>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <h4 className="font-bold text-lg group-hover:text-amber-700 transition-colors">{m.title}</h4>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase">{m.year} • {m.genre}</span>
+                  </div>
+                  
+                  <p className="text-xs text-slate-500 leading-relaxed line-clamp-3 italic">"{m.desc}"</p>
+                  
+                  <div className="flex flex-wrap gap-1.5 pt-2">
+                    {m.platforms.map(p => <PlatformBadge key={p} platform={p} />)}
+                  </div>
+                </div>
+                
+                <div className="px-6 py-4 bg-stone-50 border-t border-stone-100">
+                  <button 
+                    onClick={() => addToHistory(m)}
+                    className="w-full py-2.5 bg-white border border-stone-200 rounded-xl text-xs font-bold text-slate-600 hover:border-amber-500 hover:text-amber-600 transition-all shadow-sm"
+                  >
+                    Mark as Watched
+                  </button>
+                </div>
+              </div>
+            )) : (
+              <div className="col-span-full py-20 text-center space-y-4">
+                <div className="bg-stone-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto text-slate-300">
+                  <Tv size={32} />
+                </div>
+                <p className="text-slate-400 font-medium">No movies found in this platform's library.</p>
+              </div>
+            )}
+          </div>
+        </section>
+      </main>
+
+      {/* Floating Bottom Navigation (Simulated) */}
+      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-6 py-3 rounded-2xl shadow-2xl flex items-center gap-8 z-50">
+        <div className="flex items-center gap-2 border-r border-slate-700 pr-8">
+          <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+          <span className="text-[10px] font-bold uppercase tracking-widest opacity-80">Platform Sync Active</span>
+        </div>
+        <div className="flex gap-4">
+          <span className="text-[10px] font-black opacity-40">NETFLIX</span>
+          <span className="text-[10px] font-black opacity-40">HOTSTAR</span>
+          <span className="text-[10px] font-black opacity-40">JIO</span>
+          <span className="text-[10px] font-black opacity-40">AHA</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default CineGraphStreaming;
+
+  
